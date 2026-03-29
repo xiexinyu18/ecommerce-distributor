@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史记录 - 电商内容分发工具</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛒 电商内容分发工具</h1>
+            <nav>
+                <a href="/">首页</a>
+                <a href="/collect">📦 采集</a>
+                <a href="/editor">✏️ 编辑</a>
+                <a href="/publish">📢 发布</a>
+                <a href="/history" class="active">📜 历史</a>
+            </nav>
+        </header>
+
+        <main>
+            <section class="section">
+                <h2>📜 发布历史记录</h2>
+                
+                <div class="filter-bar">
+                    <select id="filterPlatform">
+                        <option value="">全部平台</option>
+                        <option value="douyin">抖音</option>
+                        <option value="xiaohongshu">小红书</option>
+                        <option value="kuaishou">快手</option>
+                    </select>
+                    <select id="filterStatus">
+                        <option value="">全部状态</option>
+                        <option value="success">成功</option>
+                        <option value="failed">失败</option>
+                        <option value="pending">待发布</option>
+                    </select>
+                    <button onclick="loadHistory()" class="btn-small">筛选</button>
+                    <button onclick="exportHistory()" class="btn-small">导出</button>
+                </div>
+                
+                <div id="historyContainer">
+                    <div class="loading">加载中...</div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        let historyData = [];
+        
+        async function loadHistory() {
+            const platform = document.getElementById('filterPlatform').value;
+            const status = document.getElementById('filterStatus').value;
+            
+            const params = new URLSearchParams();
+            if (platform) params.append('platform', platform);
+            if (status) params.append('status', status);
+            
+            try {
+                const response = await fetch(`/api/publish/history?${params.toString()}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    historyData = data.history;
+                    renderHistory(historyData);
+                }
+            } catch (e) {
+                document.getElementById('historyContainer').innerHTML = 
+                    '<div class="error">加载失败</div>';
+            }
+        }
+        
+        function renderHistory(history) {
+            const container = document.getElementById('historyContainer');
+            
+            if (!history || history.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <p>暂无历史记录</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>平台</th>
+                            <th>标题</th>
+                            <th>状态</th>
+                            <th>发布时间</th>
+                            <th>内容链接</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            history.forEach(item => {
+                const statusClass = item.status === 'success' ? 'success' : 
+                                   item.status === 'failed' ? 'failed' : 'pending';
+                const statusText = item.status === 'success' ? '✅ 成功' :
+                                  item.status === 'failed' ? '❌ 失败' : '⏳ 待发布';
+                
+                html += `
+                    <tr>
+                        <td><span class="platform-tag">${item.platform}</span></td>
+                        <td>${escapeHtml(item.title || '无标题')}</td>
+                        <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                        <td>${item.publish_time || item.create_time || '-'}</td>
+                        <td>
+                            ${item.content_url 
+                                ? `<a href="${item.content_url}" target="_blank" class="btn-tiny">查看</a>` 
+                                : '-'}
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+        
+        function exportHistory() {
+            if (historyData.length === 0) {
+                alert('没有可导出的数据');
+                return;
+            }
+            
+            // 导出为CSV
+            const headers = ['平台', '标题', '状态', '发布时间', '链接', '错误信息'];
+            const rows = historyData.map(item => [
+                item.platform,
+                item.title || '',
+                item.status,
+                item.publish_time || item.create_time || '',
+                item.content_url || '',
+                item.error || ''
+            ]);
+            
+            let csv = '\uFEFF'; // BOM for Excel
+            csv += headers.join(',') + '\n';
+            rows.forEach(row => {
+                csv += row.map(cell => `"${(cell || '').replace(/"/g, '""')}"`).join(',') + '\n';
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `publish_history_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+        
+        // 页面加载时获取数据
+        loadHistory();
+    </script>
+</body>
+</html>

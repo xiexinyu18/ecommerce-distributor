@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>编辑内容 - 电商内容分发工具</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛒 电商内容分发工具</h1>
+            <nav>
+                <a href="/">首页</a>
+                <a href="/collect">📦 采集</a>
+                <a href="/editor" class="active">✏️ 编辑</a>
+                <a href="/publish">📢 发布</a>
+                <a href="/history">📜 历史</a>
+            </nav>
+        </header>
+
+        <main>
+            {% if product %}
+            <section class="section">
+                <h2>📦 原商品信息</h2>
+                <div class="original-product">
+                    <div class="product-images-preview">
+                        {% for img in product.main_images[:5] %}
+                        <img src="{{ img }}" alt="商品图">
+                        {% endfor %}
+                    </div>
+                    <div class="product-details">
+                        <h3>{{ product.title }}</h3>
+                        <div class="product-meta">
+                            <span class="platform-tag">{{ product.platform }}</span>
+                            <span class="price">¥{{ product.price }}</span>
+                            <span class="shop">{{ product.shop_name }}</span>
+                        </div>
+                        {% if product.description %}
+                        <p class="original-desc">{{ product.description }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+
+            <section class="section">
+                <h2>✏️ 内容编辑</h2>
+                
+                <div class="editor-layout">
+                    <!-- 左侧：文案改写 -->
+                    <div class="editor-panel">
+                        <h3>📝 文案改写</h3>
+                        
+                        <div class="form-group">
+                            <label>选择风格</label>
+                            <select id="rewriteStyle">
+                                {% for key, name in style_options.items() %}
+                                <option value="{{ key }}">{{ name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>原标题</label>
+                            <input type="text" id="originalTitle" value="{{ product.title }}" readonly>
+                        </div>
+
+                        <div class="form-group">
+                            <label>改写后标题</label>
+                            <input type="text" id="newTitle" placeholder="点击"AI改写"生成">
+                        </div>
+
+                        <div class="form-group">
+                            <label>正文内容</label>
+                            <textarea id="newContent" rows="10" placeholder="点击"AI改写"生成，或手动编辑"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label>话题标签</label>
+                            <input type="text" id="hashtags" placeholder="AI生成后可编辑，如：#种草 #好物推荐">
+                        </div>
+
+                        <div class="form-group">
+                            <label>违禁词检测</label>
+                            <div id="bannedWordsCheck" class="banned-words">
+                                <span class="text-muted">请先生成内容</span>
+                            </div>
+                        </div>
+
+                        <button onclick="rewriteContent()" class="btn btn-primary">🤖 AI改写</button>
+                        <button onclick="checkBannedWords()" class="btn">⚠️ 检测违禁词</button>
+                    </div>
+
+                    <!-- 右侧：图片处理 -->
+                    <div class="editor-panel">
+                        <h3>🖼️ 图片处理</h3>
+                        
+                        <div class="form-group">
+                            <label>选择图片</label>
+                            <select id="imageSelect" onchange="showSelectedImage()">
+                                <option value="">-- 选择图片 --</option>
+                                {% for img in product.main_images %}
+                                <option value="{{ img }}">主图 {{ loop.index }}</option>
+                                {% endfor %}
+                                {% for img in product.detail_images %}
+                                <option value="{{ img }}">详情图 {{ loop.index }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="image-preview" id="imagePreview">
+                            <p class="text-muted">请选择图片</p>
+                        </div>
+
+                        <div class="form-group">
+                            <label>目标平台</label>
+                            <select id="targetPlatform">
+                                <option value="xiaohongshu_3_4">小红书 3:4</option>
+                                <option value="xiaohongshu_1_1">小红书 1:1</option>
+                                <option value="douyin">抖音 9:16</option>
+                                <option value="kuaishou">快手 9:16</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>图片操作</label>
+                            <div class="checkbox-group">
+                                <label><input type="checkbox" id="opResize" checked> 调整尺寸</label>
+                                <label><input type="checkbox" id="opEnhance"> 增强色彩</label>
+                                <label><input type="checkbox" id="opFlip"> 镜像翻转</label>
+                                <label><input type="checkbox" id="opBlur"> 高斯模糊</label>
+                            </div>
+                        </div>
+
+                        <button onclick="processImage()" class="btn btn-primary">🖼️ 处理图片</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="section">
+                <h2>📢 发布设置</h2>
+                
+                <div class="form-group">
+                    <label>选择发布平台</label>
+                    <div class="platform-checkboxes">
+                        {% for platform, status in platforms.items() %}
+                        <label class="platform-checkbox {{ 'authorized' if status.authorized else 'disabled' }}">
+                            <input type="checkbox" name="publishPlatform" value="{{ platform }}" 
+                                   {{ 'disabled' if not status.authorized else '' }}>
+                            {{ status.name }}
+                            {% if not status.authorized %}
+                            <small>（需授权）</small>
+                            {% endif %}
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="publish-actions">
+                    <button onclick="publishNow()" class="btn btn-success btn-lg">🚀 立即发布</button>
+                    <button onclick="schedulePublish()" class="btn btn-lg">⏰ 定时发布</button>
+                </div>
+
+                <div id="publishResult" class="publish-result"></div>
+            </section>
+
+            {% else %}
+            <section class="section">
+                <div class="empty-state">
+                    <p>请先选择要编辑的商品</p>
+                    <a href="/collect" class="btn">去采集</a>
+                    <a href="/" class="btn">查看已采集</a>
+                </div>
+            </section>
+            {% endif %}
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        let currentProductId = {{ product.id if product else 'null' }};
+        let processedImages = [];
+        
+        async function rewriteContent() {
+            if (!currentProductId) {
+                alert('请先选择商品');
+                return;
+            }
+            
+            const style = document.getElementById('rewriteStyle').value;
+            
+            try {
+                const response = await fetch('/api/rewrite', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        product_id: currentProductId,
+                        style: style
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const result = data.result;
+                    document.getElementById('newTitle').value = result.rewritten_title;
+                    document.getElementById('newContent').value = result.rewritten_desc;
+                    document.getElementById('hashtags').value = result.hashtags.join(' ');
+                    
+                    // 违禁词检测
+                    const checkDiv = document.getElementById('bannedWordsCheck');
+                    if (result.check_words && result.check_words.length > 0) {
+                        checkDiv.innerHTML = '<span class="warning">⚠️ 发现违禁词: ' + result.check_words.join(', ') + '</span>';
+                    } else {
+                        checkDiv.innerHTML = '<span class="success">✅ 未发现违禁词</span>';
+                    }
+                } else {
+                    alert('改写失败: ' + data.error);
+                }
+            } catch (e) {
+                alert('请求失败: ' + e.message);
+            }
+        }
+        
+        function checkBannedWords() {
+            const content = document.getElementById('newContent').value + ' ' + document.getElementById('newTitle').value;
+            // 简单前端检测，实际应该调用API
+            alert('请确保内容符合平台规范');
+        }
+        
+        function showSelectedImage() {
+            const select = document.getElementById('imageSelect');
+            const url = select.value;
+            const preview = document.getElementById('imagePreview');
+            
+            if (url) {
+                preview.innerHTML = `<img src="${url}" alt="预览图">`;
+            } else {
+                preview.innerHTML = '<p class="text-muted">请选择图片</p>';
+            }
+        }
+        
+        async function processImage() {
+            const imageUrl = document.getElementById('imageSelect').value;
+            const platform = document.getElementById('targetPlatform').value;
+            
+            if (!imageUrl) {
+                alert('请选择图片');
+                return;
+            }
+            
+            const operations = [];
+            if (document.getElementById('opResize').checked) operations.push('resize');
+            if (document.getElementById('opEnhance').checked) operations.push('enhance');
+            if (document.getElementById('opFlip').checked) operations.push('flip');
+            if (document.getElementById('opBlur').checked) operations.push('blur');
+            
+            try {
+                const response = await fetch('/api/image/process', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        image_path: imageUrl,
+                        platform: platform,
+                        operations: operations
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    processedImages.push(data.result_path);
+                    document.getElementById('imagePreview').innerHTML = 
+                        `<img src="${data.result_path}" alt="处理结果"><p class="success">✅ 处理完成</p>`;
+                } else {
+                    alert('处理失败: ' + data.error);
+                }
+            } catch (e) {
+                alert('请求失败: ' + e.message);
+            }
+        }
+        
+        async function publishNow() {
+            const platforms = [...document.querySelectorAll('input[name="publishPlatform"]:checked')]
+                .map(cb => cb.value);
+            
+            if (platforms.length === 0) {
+                alert('请选择至少一个发布平台');
+                return;
+            }
+            
+            const content = {
+                type: processedImages.length > 0 ? 'image' : 'text',
+                title: document.getElementById('newTitle').value,
+                content: document.getElementById('newContent').value,
+                images: processedImages,
+                hashtags: document.getElementById('hashtags').value.split(/[\s#,]+/).filter(t => t)
+            };
+            
+            try {
+                const response = await fetch('/api/publish', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({platforms, content})
+                });
+                
+                const data = await response.json();
+                
+                const resultDiv = document.getElementById('publishResult');
+                if (data.success) {
+                    let html = '<h4>发布结果</h4><ul>';
+                    data.results.forEach(r => {
+                        html += `<li>${r.platform}: ${r.success ? '✅ 成功' : '❌ 失败 - ' + r.error}</li>`;
+                    });
+                    html += '</ul>';
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.innerHTML = `<div class="error">发布失败: ${data.error}</div>`;
+                }
+            } catch (e) {
+                alert('请求失败: ' + e.message);
+            }
+        }
+        
+        function schedulePublish() {
+            alert('定时发布功能开发中...');
+        }
+    </script>
+</body>
+</html>

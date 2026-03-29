@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发布管理 - 电商内容分发工具</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛒 电商内容分发工具</h1>
+            <nav>
+                <a href="/">首页</a>
+                <a href="/collect">📦 采集</a>
+                <a href="/editor">✏️ 编辑</a>
+                <a href="/publish" class="active">📢 发布</a>
+                <a href="/history">📜 历史</a>
+            </nav>
+        </header>
+
+        <main>
+            <section class="section">
+                <h2>📱 平台授权</h2>
+                <div class="platform-grid">
+                    {% for platform, status in accounts.items() %}
+                    <div class="platform-card {{ 'authorized' if status.authorized else 'unauthorized' }}">
+                        <div class="platform-header">
+                            <span class="platform-name">{{ status.name }}</span>
+                            <span class="platform-badge {{ 'active' if status.authorized else 'inactive' }}">
+                                {{ '已授权' if status.authorized else '未授权' }}
+                            </span>
+                        </div>
+                        <div class="platform-actions">
+                            {% if status.authorized %}
+                            <span class="text-success">✅ {{ status.nickname }}</span>
+                            {% else %}
+                            {% if status.configured %}
+                            <button onclick="startOAuth('{{ platform }}')" class="btn-small">授权</button>
+                            {% else %}
+                            <span class="text-muted">需配置API</span>
+                            {% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="section">
+                <h2>📋 发布历史</h2>
+                <div class="filter-bar">
+                    <select id="filterPlatform">
+                        <option value="">全部平台</option>
+                        <option value="douyin">抖音</option>
+                        <option value="xiaohongshu">小红书</option>
+                        <option value="kuaishou">快手</option>
+                    </select>
+                    <select id="filterStatus">
+                        <option value="">全部状态</option>
+                        <option value="success">成功</option>
+                        <option value="failed">失败</option>
+                        <option value="pending">待发布</option>
+                        <option value="reviewing">审核中</option>
+                    </select>
+                    <button onclick="loadHistory()" class="btn-small">筛选</button>
+                </div>
+                
+                <div id="historyList" class="history-list">
+                    {% if history %}
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>平台</th>
+                                <th>标题</th>
+                                <th>状态</th>
+                                <th>发布时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in history %}
+                            <tr>
+                                <td><span class="platform-tag">{{ item.platform }}</span></td>
+                                <td>{{ item.title or '无标题' }}</td>
+                                <td>
+                                    <span class="status-badge {{ item.status }}">
+                                        {% if item.status == 'success' %}✅ 成功
+                                        {% elif item.status == 'failed' %}❌ 失败
+                                        {% elif item.status == 'pending' %}⏳ 待发布
+                                        {% elif item.status == 'reviewing' %}🔍 审核中
+                                        {% else %}{{ item.status }}
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td>{{ item.publish_time or item.create_time }}</td>
+                                <td>
+                                    {% if item.content_url %}
+                                    <a href="{{ item.content_url }}" target="_blank" class="btn-tiny">查看</a>
+                                    {% endif %}
+                                    {% if item.status == 'failed' %}
+                                    <span class="error-text">{{ item.error }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div class="empty-state">
+                        <p>暂无发布记录</p>
+                        <a href="/editor" class="btn">去编辑发布</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        function startOAuth(platform) {
+            fetch(`/api/oauth/${platform}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        window.location.href = data.auth_url;
+                    } else {
+                        alert('获取授权链接失败: ' + data.error);
+                    }
+                });
+        }
+        
+        async function loadHistory() {
+            const platform = document.getElementById('filterPlatform').value;
+            const status = document.getElementById('filterStatus').value;
+            
+            // 重新加载页面带参数
+            let url = '/publish?';
+            if (platform) url += 'platform=' + platform + '&';
+            if (status) url += 'status=' + status;
+            location.href = url;
+        }
+    </script>
+</body>
+</html>

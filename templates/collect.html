@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>采集商品 - 电商内容分发工具</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🛒 电商内容分发工具</h1>
+            <nav>
+                <a href="/">首页</a>
+                <a href="/collect" class="active">📦 采集</a>
+                <a href="/editor">✏️ 编辑</a>
+                <a href="/publish">📢 发布</a>
+                <a href="/history">📜 历史</a>
+            </nav>
+        </header>
+
+        <main>
+            <section class="section">
+                <h2>📦 批量采集商品</h2>
+                
+                <div class="form-group">
+                    <label>商品链接（每行一个）</label>
+                    <textarea id="urls" rows="10" placeholder="支持淘宝、天猫、京东、拼多多、1688商品详情页链接
+
+示例：
+https://item.taobao.com/item.htm?id=123456789
+https://detail.tmall.com/item.htm?id=987654321
+https://item.jd.com/100012043899.html"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Cookie授权（可选，提高采集成功率）</label>
+                    <input type="text" id="cookies" placeholder="从浏览器开发者工具复制的Cookie，用于绕过反爬">
+                    <small>提示：登录淘宝/京东后，在商品页面按F12打开开发者工具，复制Network中的Cookie值</small>
+                </div>
+
+                <button onclick="startCollect()" class="btn btn-primary">开始采集</button>
+            </section>
+
+            <section class="section">
+                <h2>📋 采集结果</h2>
+                <div id="results">
+                    <div class="empty-state">等待采集...</div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        async function startCollect() {
+            const urlsText = document.getElementById('urls').value.trim();
+            const cookies = document.getElementById('cookies').value.trim();
+            
+            if (!urlsText) {
+                alert('请输入商品链接');
+                return;
+            }
+            
+            const urls = urlsText.split('\n').map(u => u.trim()).filter(u => u);
+            
+            if (urls.length === 0) {
+                alert('请输入有效的商品链接');
+                return;
+            }
+            
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="loading">采集中...</div>';
+            
+            try {
+                const response = await fetch('/api/collect', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({urls, cookies})
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    let html = '<div class="results-summary">';
+                    html += `<p>成功采集 ${data.results.filter(r => r.success).length} / ${data.total} 个商品</p>`;
+                    html += '</div><div class="product-list">';
+                    
+                    data.results.forEach(r => {
+                        if (r.success) {
+                            const p = r.product;
+                            html += `
+                            <div class="product-item" onclick="location.href='/editor?product_id=${p.id}'">
+                                <div class="product-images">
+                                    ${p.main_images && p.main_images[0] 
+                                        ? `<img src="${p.main_images[0]}" alt="">` 
+                                        : '<div class="no-image">无图</div>'}
+                                </div>
+                                <div class="product-info">
+                                    <h3>${escapeHtml(p.title)}</h3>
+                                    <div class="product-meta">
+                                        <span class="platform-tag">${p.platform}</span>
+                                        <span class="price">¥${p.price}</span>
+                                        <span class="shop">${escapeHtml(p.shop_name)}</span>
+                                    </div>
+                                    <div class="product-actions">
+                                        <a href="/editor?product_id=${p.id}" class="btn-small">编辑发布</a>
+                                    </div>
+                                </div>
+                            </div>`;
+                        } else {
+                            html += `<div class="result-error">❌ ${escapeHtml(r.url)} - ${escapeHtml(r.error)}</div>`;
+                        }
+                    });
+                    
+                    html += '</div>';
+                    resultsDiv.innerHTML = html;
+                } else {
+                    resultsDiv.innerHTML = `<div class="error">采集失败: ${escapeHtml(data.error)}</div>`;
+                }
+            } catch (e) {
+                resultsDiv.innerHTML = `<div class="error">请求失败: ${escapeHtml(e.message)}</div>`;
+            }
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

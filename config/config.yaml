@@ -1,0 +1,153 @@
+# 电商分发工具配置文件
+
+platforms:
+  douyin:
+    name: "抖音"
+    enabled: true
+    api_key: ""  # 开放平台API Key
+    api_secret: ""  # 开放平台API Secret
+
+  xiaohongshu:
+    name: "小红书"
+    enabled: false  # 需要申请开放平台权限
+    api_key: ""
+    api_secret: ""
+
+  kuaishou:
+    name: "快手"
+    enabled: false
+    api_key: ""
+    api_secret: ""
+
+  weishi:
+    name: "视频号"
+    enabled: false
+    api_key: ""
+    api_secret: ""
+
+supported_sources:
+  - platform: "taobao"
+    name: "淘宝"
+    enabled: true
+  - platform: "tmall"
+    name: "天猫"
+    enabled: true
+  - platform: "jd"
+    name: "京东"
+    enabled: true
+  - platform: "pdd"
+    name: "拼多多"
+    enabled: true
+  - platform: "1688"
+    name: "1688"
+    enabled: true
+
+ai_config:
+  # 支持多种AI模型
+  provider: "openai"  # openai / zhipu / doubao
+  api_key: ""
+  base_url: "https://api.openai.com/v1"
+  model: "gpt-4o-mini"
+  
+  # 文案风格Prompt模板
+  styles:
+    xiaohongshu: |
+      你是一位小红书种草达人。请将以下电商产品信息改写成种草文案。
+      要求：
+      - 语气亲切自然，像朋友推荐
+      - 使用emoji增加活力
+      - 开头要有代入感（如"姐妹们！""真的绝！"）
+      - 结尾引导互动（问大家觉得怎么样）
+      - 适量使用###话题标签格式
+      - 300-500字为宜
+      
+    douyin: |
+      你是一位抖音带货主播。请将以下电商产品信息改写成口播脚本。
+      要求：
+      - 语气热情有感染力，像直播带货
+      - 使用"家人们！""宝宝们！"等开场
+      - 突出性价比和优惠
+      - 结尾有促单话术
+      - 适合短视频口播，150-300字
+      
+    kuaishou: |
+      你是一位快手老铁风格主播。请将以下电商产品信息改写。
+      要求：
+      - 接地气，亲切豪爽的风格
+      - 使用"老铁们！""双击666！"等元素
+      - 真实感强，像真实使用体验
+      - 300字左右
+
+image_processing:
+  # 裁剪尺寸配置
+  aspect_ratios:
+    douyin: [9, 16]      # 抖音 9:16 竖屏
+    xiaohongshu_3_4: [3, 4]  # 小红书 3:4
+    xiaohongshu_1_1: [1, 1]  # 小红书 1:1
+    kuaishou: [9, 16]    # 快手 9:16
+    
+  # 图片质量
+  quality: 95
+  max_width: 1920
+  
+  # 去水印配置
+  watermark_removal:
+    enabled: true
+    blur_radius: 15
+
+banned_words:
+  douyin:
+    - "第一"
+    - "最好"
+    - "顶级"
+    - "全网最低"
+    - "绝对"
+    - "完美"
+    - "国家级"
+    - "最佳"
+    # ... 更多抖音违禁词可自行添加
+    
+  xiaohongshu:
+    - "全网最低"
+    - "最便宜"
+    - "性价比最高"
+    - "第一"
+    - "最好"
+    - "国家级"
+    - "绝对"
+    # ... 更多小红书违禁词
+    
+  kuaishou:
+    - "最"
+    - "第一"
+    - "国家级"
+    - "绝对"
+
+publish_settings:
+  # 定时发布时段（推荐流量高峰）
+  recommended_times:
+    - "09:00"  # 早高峰
+    - "12:00"  # 午休
+    - "18:00"  # 下班
+    - "21:00"  # 晚高峰
+    
+  # 默认发布配置
+  defaults:
+    auto_add_hashtags: true
+    max_hashtags: 10
+    watermark: false  # 是否添加自定义水印
+
+storage:
+  # 数据存储路径
+  data_dir: "./data"
+  images_dir: "./data/images"
+  output_dir: "./output"
+  
+  # 数据库
+  db_path: "./data/distributor.db"
+
+app:
+  host: "0.0.0.0"
+  port: 5000
+  debug: true
+  secret_key: "change-this-to-a-random-string"
