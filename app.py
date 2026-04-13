@@ -14,6 +14,7 @@ from 采集 import ProductCollector
 from 加工 import AITextRewriter, ImageProcessor
 from 分发 import Distributor
 from 数据管理 import DataManager
+from 发布 import XiaohongshuPublisher, get_publisher
 from utils import load_config, ensure_dir
 
 
@@ -90,6 +91,12 @@ def publish_page():
 def history_page():
     """历史记录页面"""
     return render_template('history.html')
+
+
+@app.route('/image_gen')
+def image_gen_page():
+    """图片生成页面"""
+    return render_template('image_gen.html')
 
 
 # ==================== API接口 ====================
@@ -357,6 +364,256 @@ def api_stats():
     })
 
 
+@app.route('/api/image/generate', methods=['POST'])
+def api_image_generate():
+    """图片识别 + AI生成文案"""
+    if not text_rewriter or not text_rewriter.available:
+        return jsonify({'success': False, 'error': 'AI服务未配置，请先在 config/config.yaml 中配置 API Key'})
+    
+    if 'image' not in request.files:
+        return jsonify({'success': False, 'error': '请上传图片'})
+    
+    platform = request.form.get('platform', 'xiaohongshu')
+    
+    # 保存临时图片
+    import time
+    import base64
+    img_file = request.files['image']
+    img_bytes = img_file.read()
+    
+    # 转为 base64 给 AI
+    img_b64 = base64.b64encode(img_bytes).decode('utf-8')
+    
+    # 检测图片类型
+    if img_bytes.startswith(b'\xff\xd8'):
+        mime = 'image/jpeg'
+    elif img_bytes.startswith(b'\x89PNG'):
+        mime = 'image/png'
+    else:
+        mime = 'image/webp'
+    
+    img_data_url = f"data:{mime};base64,{img_b64}"
+    
+    try:
+        result = text_rewriter.generate_from_image(img_data_url, platform)
+        return jsonify({
+            'success': True,
+            'result': {
+                'title': result.title,
+                'content': result.content,
+                'hashtags': result.hashtags,
+                'product_info': result.product_info
+            }
+        })
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# ==================== RPA 发布接口 ====================
+
+@app.route('/api/rpa/save_image', methods=['POST'])
+def api_rpa_save_image():
+    """保存上传图片到临时目录，供 RPA 发布使用"""
+    if 'image' not in request.files:
+        return jsonify({'success': False, 'error': '请上传图片'})
+    
+    img_file = request.files['image']
+    img_bytes = img_file.read()
+    
+    # 保存到临时目录
+    import time
+    tmp_dir = os.path.join(os.path.dirname(__file__), 'data', 'tmp')
+    os.makedirs(tmp_dir, exist_ok=True)
+    
+    # 根据文件头判断扩展名
+    if img_bytes.startswith(b'\xff\xd8'):
+        ext = '.jpg'
+    elif img_bytes.startswith(b'\x89PNG'):
+        ext = '.png'
+    else:
+        ext = '.webp'
+    
+    filename = f"publish_{int(time.time())}{ext}"
+    filepath = os.path.join(tmp_dir, filename)
+    
+    with open(filepath, 'wb') as f:
+        f.write(img_bytes)
+    
+    return jsonify({'success': True, 'path': filepath})
+
+
+@app.route('/api/rpa/publish', methods=['POST'])
+def api_rpa_publish():
+    """
+    RPA 浏览器自动化发布
+    直接操作浏览器发布，无需平台API权限
+    """
+    data = request.json or {}
+    platform = data.get('platform', 'xiaohongshu')
+    content = data.get('content', '') or ''
+    title = data.get('title', '') or ''
+    images = data.get('images', [])
+    headless = data.get('headless', False)
+
+    raw_tags = data.get('hashtags')
+    if raw_tags is None:
+        raw_tags = []
+    elif isinstance(raw_tags, str):
+        raw_tags = [raw_tags]
+    norm_tags = []
+    for h in raw_tags:
+        s = str(h).strip()
+        if not s:
+            continue
+        norm_tags.append(s if s.startswith('#') else f'#{s}')
+    tag_line = ' '.join(norm_tags)
+    content_body = content.strip()
+    if tag_line:
+        content_body = (
+            f'{content_body}\n\n{tag_line}'.strip() if content_body else tag_line
+        )
+
+    if not images:
+        return jsonify({'success': False, 'error': '请提供图片'})
+
+    merged_preview = f"{title}\n\n{content_body}".strip()
+    print(f"\n🤖 启动 RPA 发布 -> {platform}")
+    print(f"   内容长度: {len(merged_preview)} 字")
+    print(f"   图片数量: {len(images)} 张")
+    
+    publisher = None
+    try:
+        publisher = get_publisher(platform, headless=headless)
+        publisher.start()
+        
+        # 加载已保存的登录状态
+        if publisher.load_session(publisher.session_file):
+            print(f"   ✅ 已加载登录状态")
+        else:
+            print(f"   ⏳ 首次登录，请扫码...")
+            if not publisher.wait_for_login(timeout=180):
+                return jsonify({'success': False, 'error': '登录超时，请重试'})
+            if publisher.persist_session():
+                print(f"   ✅ 登录状态已保存")
+        
+        # 执行发布（正文含话题；标题由 RPA 与正文首段合并展示）
+        result = publisher.publish(
+            title=title,
+            content=content_body,
+            images=images
+        )
+        
+        if result.success:
+            try:
+                data_manager.add_publish_record(
+                    platform=platform,
+                    title=title or (merged_preview[:80] if merged_preview else ''),
+                    status='success',
+                    content_url=result.url,
+                    content_id=result.post_id,
+                    media_urls=[os.path.abspath(p) for p in images if p],
+                    content_data={'source': 'rpa', 'preview': merged_preview[:2000]},
+                )
+            except Exception:
+                pass
+            try:
+                if publisher.persist_session():
+                    print(f"   ✅ 会话已更新到磁盘（下次发布可复用 Cookie）")
+            except Exception:
+                pass
+            msg = (
+                f'发布成功！帖子ID: {result.post_id}'
+                if result.post_id
+                else '发布成功'
+            )
+            return jsonify({
+                'success': True,
+                'platform': result.platform,
+                'url': result.url,
+                'post_id': result.post_id,
+                'message': msg
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': result.error or '发布失败，请检查页面状态'
+            })
+            
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': f'发布异常: {str(e)}'})
+    finally:
+        if publisher:
+            try:
+                publisher.stop()
+            except Exception:
+                pass
+
+
+@app.route('/api/rpa/login', methods=['POST'])
+def api_rpa_login():
+    """
+    RPA 登录 - 让用户扫码登录平台
+    登录成功后保存状态，下次无需再登录
+    """
+    data = request.json
+    platform = data.get('platform', 'xiaohongshu')
+    
+    print(f"\n📱 启动 RPA 登录 -> {platform}")
+    
+    publisher = None
+    try:
+        publisher = get_publisher(platform, headless=False)
+        publisher.start()
+        
+        # 打开登录页面
+        publisher.page.goto(f'https://creator.{platform}.com/', timeout=15000)
+        publisher.wait_for_timeout(3000)
+        
+        print(f"   当前URL: {publisher.page.url}")
+        
+        # 等待扫码登录
+        if publisher.wait_for_login(timeout=180):
+            if publisher.persist_session():
+                print(f"   ✅ 登录成功，状态已保存！")
+            return jsonify({
+                'success': True,
+                'message': f'{platform} 登录成功，状态已保存！'
+            })
+        else:
+            return jsonify({'success': False, 'error': '登录超时'})
+            
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+    finally:
+        if publisher:
+            try:
+                publisher.stop()
+            except Exception:
+                pass
+
+
+@app.route('/api/rpa/status', methods=['GET'])
+def api_rpa_status():
+    """检查 RPA 登录状态"""
+    platform = request.args.get('platform', 'xiaohongshu')
+    session_file = os.path.join(
+        os.path.dirname(__file__), '发布', 'sessions',
+        f'{platform}.json'
+    )
+    
+    logged_in = os.path.exists(session_file)
+    return jsonify({
+        'success': True,
+        'platform': platform,
+        'logged_in': logged_in,
+        'session_file': session_file if logged_in else None
+    })
+
+
 # ==================== 启动 ====================
 
 if __name__ == '__main__':
@@ -375,7 +632,7 @@ if __name__ == '__main__':
     
     # 启动服务
     host = config.get('app', {}).get('host', '0.0.0.0')
-    port = config.get('app', {}).get('port', 5000)
+    port = config.get('app', {}).get('port', 5001)
     debug = config.get('app', {}).get('debug', True)
     
     print(f"""

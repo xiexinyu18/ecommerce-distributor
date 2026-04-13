@@ -273,6 +273,53 @@ class DataManager:
         
         return results
     
+    def add_publish_record(
+        self,
+        platform: str,
+        title: str = '',
+        status: str = 'success',
+        content_url: str = None,
+        content_id: str = None,
+        error: str = None,
+        product_id: str = None,
+        original_url: str = None,
+        media_urls: list = None,
+        content_data: dict = None,
+    ) -> int:
+        """写入一条发布记录（含 RPA 等无开放平台回调的场景）"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        publish_time = now if status == 'success' else None
+        cursor.execute(
+            '''
+            INSERT INTO publish_history (
+                platform, title, content_id, content_url, status, error,
+                publish_time, product_id, original_url, media_urls, content_data,
+                create_time, update_time
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            (
+                platform,
+                title[:500] if title else '',
+                content_id,
+                content_url,
+                status,
+                error,
+                publish_time,
+                str(product_id) if product_id is not None else None,
+                original_url,
+                json.dumps(media_urls, ensure_ascii=False) if media_urls else None,
+                json.dumps(content_data, ensure_ascii=False) if content_data else None,
+                now,
+                now,
+            ),
+        )
+        rid = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return rid
+    
     def get_publish_stats(self, days: int = 7) -> Dict:
         """获取发布统计"""
         conn = sqlite3.connect(self.db_path)

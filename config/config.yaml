@@ -43,11 +43,11 @@ supported_sources:
     enabled: true
 
 ai_config:
-  # 支持多种AI模型
-  provider: "openai"  # openai / zhipu / doubao
-  api_key: ""
-  base_url: "https://api.openai.com/v1"
-  model: "gpt-4o-mini"
+  # 硅基流动 + 通义千问VL（视觉）
+  provider: "openai"
+  api_key: "sk-yawyqhorboirjzsltehpskermlxqxoibseabrbttipripbbz"
+  base_url: "https://api.siliconflow.cn/v1"
+  model: "Qwen/Qwen3-VL-8B-Instruct"
   
   # 文案风格Prompt模板
   styles:
@@ -148,6 +148,6 @@ storage:
 
 app:
   host: "0.0.0.0"
-  port: 5000
+  port: 5001
   debug: true
   secret_key: "change-this-to-a-random-string"

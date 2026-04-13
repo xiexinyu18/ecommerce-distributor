@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI生成分发内容 - 电商分发工具</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        body { background: #0f0f23; color: #e0e0e0; font-family: -apple-system, sans-serif; }
+        .container { max-width: 900px; margin: 0 auto; padding: 20px; }
+        header { display: flex; align-items: center; gap: 12px; padding: 20px 0; border-bottom: 1px solid #333; }
+        .logo { width: 48px; height: 48px; background: linear-gradient(135deg, #ff6b6b, #ffd93d); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .header-title h1 { margin: 0; font-size: 20px; color: #fff; }
+        .header-title p { margin: 4px 0 0; font-size: 13px; color: #888; }
+        
+        .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+        
+        .upload-zone {
+            border: 2px dashed #444;
+            border-radius: 16px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #1a1a2e;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .upload-zone:hover { border-color: #ff6b6b; background: #1e1e38; }
+        .upload-zone.dragover { border-color: #ff6b6b; background: #2a1a1a; }
+        .upload-icon { font-size: 64px; margin-bottom: 16px; }
+        .upload-text { font-size: 16px; color: #ccc; }
+        .upload-hint { font-size: 12px; color: #666; margin-top: 8px; }
+        
+        .preview-area { display: none; }
+        .preview-area.active { display: block; }
+        .preview-img { width: 100%; max-height: 400px; object-fit: contain; border-radius: 12px; }
+        
+        .platform-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .platform-tab {
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: 1px solid #333;
+            background: #1a1a2e;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .platform-tab:hover { border-color: #ff6b6b; color: #fff; }
+        .platform-tab.active { background: linear-gradient(135deg, #ff6b6b, #ff4757); border-color: transparent; color: #fff; }
+        
+        .generate-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ff6b6b, #ff4757);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 16px 0;
+            transition: opacity 0.3s;
+        }
+        .generate-btn:hover { opacity: 0.9; }
+        .generate-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        
+        .generate-publish-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ffd93d, #f59e0b);
+            color: #1a1a2e;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: opacity 0.3s;
+        }
+        .generate-publish-btn:hover { opacity: 0.92; }
+        .generate-publish-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        
+        .page-nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 18px;
+            padding: 12px 0 20px;
+            border-bottom: 1px solid #333;
+            margin-bottom: 8px;
+        }
+        .page-nav a {
+            color: #888;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .page-nav a:hover { color: #ff6b6b; }
+        
+        .result-box {
+            background: #1a1a2e;
+            border-radius: 16px;
+            padding: 24px;
+            margin-top: 16px;
+            border: 1px solid #333;
+        }
+        .result-label { font-size: 13px; color: #888; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
+        .result-title { font-size: 18px; font-weight: 600; color: #fff; margin-bottom: 16px; }
+        .result-content { font-size: 15px; line-height: 1.8; color: #ccc; white-space: pre-wrap; }
+        .result-hashtags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .hashtag { 
+            padding: 4px 12px; 
+            background: rgba(255,107,107,0.15); 
+            border: 1px solid rgba(255,107,107,0.3);
+            border-radius: 20px; 
+            font-size: 13px; 
+            color: #ff6b6b; 
+        }
+        
+        .copy-btn {
+            margin-top: 12px;
+            padding: 10px 24px;
+            border: 1px solid #444;
+            border-radius: 8px;
+            background: transparent;
+            color: #ccc;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .copy-btn:hover { border-color: #ff6b6b; color: #ff6b6b; }
+        
+        .publish-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .publish-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .publish-btn.primary {
+            background: linear-gradient(135deg, #ff6b6b, #ff4757);
+            color: #fff;
+        }
+        .publish-btn.primary:hover { opacity: 0.9; }
+        .publish-btn.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+        .publish-btn.secondary {
+            background: rgba(255,107,107,0.15);
+            border: 1px solid rgba(255,107,107,0.3);
+            color: #ff6b6b;
+        }
+        .publish-btn.secondary:hover { background: rgba(255,107,107,0.25); }
+        
+        .publish-status {
+            margin-top: 12px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+        .publish-status.running {
+            display: block;
+            background: rgba(255,107,107,0.1);
+            border: 1px solid rgba(255,107,107,0.3);
+            color: #ff6b6b;
+        }
+        .publish-status.success {
+            display: block;
+            background: rgba(72,199,116,0.1);
+            border: 1px solid rgba(72,199,116,0.3);
+            color: #48c774;
+        }
+        .publish-status.error {
+            display: block;
+            background: rgba(255,107,107,0.1);
+            border: 1px solid rgba(255,107,107,0.3);
+            color: #ff6b6b;
+        }
+        
+        .login-banner {
+            background: rgba(255,217,61,0.1);
+            border: 1px solid rgba(255,217,61,0.3);
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 13px;
+            color: #ffd93d;
+            margin-top: 12px;
+            display: none;
+        }
+        .login-banner.show { display: block; }
+        .login-banner-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .login-link-btn {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,217,61,0.5);
+            background: rgba(255,217,61,0.12);
+            color: #ffd93d;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .login-link-btn:hover { background: rgba(255,217,61,0.22); }
+        .login-link-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .login-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+        .login-row button {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,217,61,0.45);
+            background: rgba(255,217,61,0.12);
+            color: #ffd93d;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .login-row button:hover { background: rgba(255,217,61,0.2); }
+        .login-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .loading { display: none; text-align: center; padding: 48px; color: #888; }
+        .loading.active { display: block; }
+        .spinner { width: 40px; height: 40px; border: 3px solid #333; border-top-color: #ff6b6b; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 16px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .tips { background: #1a1a2e; border-radius: 12px; padding: 16px; margin-top: 24px; border: 1px solid #333; }
+        .tips h3 { margin: 0 0 8px; font-size: 14px; color: #ffd93d; }
+        .tips ul { margin: 0; padding-left: 20px; color: #888; font-size: 13px; line-height: 1.8; }
+        
+        @media (max-width: 768px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">✨</div>
+            <div class="header-title">
+                <h1>AI 图片分发内容生成</h1>
+                <p>上传商品图片，AI 自动识别并生成各平台分发文案</p>
+            </div>
+        </header>
+
+        <nav class="page-nav">
+            <a href="/">首页</a>
+            <a href="/collect">采集</a>
+            <a href="/editor">编辑</a>
+            <a href="/publish">发布管理</a>
+            <a href="/history">历史</a>
+            <a href="/image_gen" style="color:#ff6b6b;">AI 图片生成</a>
+        </nav>
+
+        <div class="main-grid">
+            <!-- 左侧：图片上传 -->
+            <div>
+                <div id="uploadZone" class="upload-zone">
+                    <div class="upload-icon">🖼️</div>
+                    <div class="upload-text">点击或拖拽上传图片</div>
+                    <div class="upload-hint">支持 JPG/PNG/WebP，建议商品主图</div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" style="display:none">
+                
+                <div id="previewArea" class="preview-area">
+                    <img id="previewImg" class="preview-img" alt="预览">
+                    <button onclick="removeImage()" style="margin-top:8px; background:none; border:none; color:#666; cursor:pointer; font-size:13px;">✕ 删除图片</button>
+                </div>
+                
+                <div id="loading" class="loading">
+                    <div class="spinner"></div>
+                    <div id="loadingText">AI 正在分析图片...</div>
+                </div>
+            </div>
+            
+            <!-- 右侧：生成结果 -->
+            <div>
+                <div class="platform-tabs">
+                    <button class="platform-tab active" data-platform="xiaohongshu" onclick="selectPlatform(this)">📕 小红书</button>
+                    <button class="platform-tab" data-platform="douyin" onclick="selectPlatform(this)">🎵 抖音</button>
+                    <button class="platform-tab" data-platform="kuaishou" onclick="selectPlatform(this)" disabled>🎬 快手</button>
+                </div>
+                
+                <div class="result-box" id="resultBox" style="display:none">
+                    <div class="result-label" id="platformResultLabel">📕 小红书种草文案</div>
+                    <div class="result-title" id="resultTitle"></div>
+                    <div class="result-content" id="resultContent"></div>
+                    <div class="result-hashtags" id="resultHashtags"></div>
+                    <div class="publish-actions">
+                        <button class="copy-btn" onclick="copyResult()" style="flex:1">📋 复制全文</button>
+                        <button class="publish-btn secondary" id="copyWithImagesBtn" onclick="copyWithImages()" title="将图片和文案一起复制">📎 带图复制</button>
+                    </div>
+                    <button class="publish-btn primary" id="publishBtn" onclick="publishToCurrentPlatform()">🎯 一键发布小红书</button>
+                    <div class="publish-status" id="publishStatus"></div>
+                    <div class="login-banner" id="loginBanner">
+                        <div id="loginBannerText">⚠️ 首次使用需要在小红书创作者中心扫码登录，授权后状态会保存在本机。</div>
+                        <div class="login-banner-actions">
+                            <button type="button" class="login-link-btn" id="rpaLoginBtn" onclick="rpaLoginPlatform()">📱 扫码登录小红书</button>
+                            <span id="rpaLoginHint" style="font-size:12px;color:#888;"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="emptyState" style="text-align:center; padding:48px 24px; color:#555; background:#1a1a2e; border-radius:16px; border:1px solid #333;">
+                    <div style="font-size:40px; margin-bottom:12px;">💡</div>
+                    <div>上传图片即可生成文案</div>
+                </div>
+                
+                <button id="generateBtn" class="generate-btn" onclick="generateContent()" disabled>
+                    🚀 生成小红书文案
+                </button>
+                <button id="generatePublishBtn" class="generate-publish-btn" onclick="generateAndPublishOneClick()" disabled>
+                    ⚡ 生成并一键发布到小红书
+                </button>
+            </div>
+        </div>
+        
+        <div class="tips">
+            <h3>💡 使用技巧</h3>
+            <ul>
+                <li>上传商品主图效果最佳，清晰明亮的图片识别更准确</li>
+                <li>小红书文案风格：亲切种草、emoji丰富、互动引导</li>
+                <li>「生成并一键发布」：自动生成文案后用浏览器打开创作者中心上传图片并填正文（需本机 Chrome；首次需扫码登录）</li>
+                <li>AI 分析走你配置的接口；发布前图片会暂存于本项目 <code>data/tmp</code> 供 RPA 上传</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let currentPlatform = 'xiaohongshu';
+        let lastResult = {};
+
+        // 上传区域事件
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        
+        uploadZone.addEventListener('click', () => fileInput.click());
+        uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+        uploadZone.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+        fileInput.addEventListener('change', e => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) { alert('请上传图片文件'); return; }
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('previewImg').src = e.target.result;
+                document.getElementById('uploadZone').style.display = 'none';
+                document.getElementById('previewArea').classList.add('active');
+                document.getElementById('generateBtn').disabled = false;
+                document.getElementById('generatePublishBtn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeImage() {
+            selectedFile = null;
+            document.getElementById('previewArea').classList.remove('active');
+            document.getElementById('uploadZone').style.display = 'flex';
+            document.getElementById('generateBtn').disabled = true;
+            document.getElementById('generatePublishBtn').disabled = true;
+            document.getElementById('resultBox').style.display = 'none';
+            document.getElementById('emptyState').style.display = 'block';
+            document.getElementById('publishStatus').className = 'publish-status';
+            document.getElementById('publishStatus').textContent = '';
+            fileInput.value = '';
+        }
+
+        const PLATFORM_UI = {
+            xiaohongshu: {
+                resultLabel: '📕 小红书种草文案',
+                genBtn: '🚀 生成小红书文案',
+                gpBtn: '⚡ 生成并一键发布到小红书',
+                pubBtn: '🎯 一键发布小红书',
+                loginBanner: '⚠️ 首次使用需要在小红书创作者中心扫码登录，授权后状态会保存在本机。',
+                loginBtn: '📱 扫码登录小红书',
+                oneClickLoading: 'AI 正在生成小红书文案…'
+            },
+            douyin: {
+                resultLabel: '🎵 抖音口播文案',
+                genBtn: '🚀 生成抖音文案',
+                gpBtn: '⚡ 生成并一键发布到抖音',
+                pubBtn: '🎯 一键发布抖音',
+                loginBanner: '⚠️ 首次使用需要在抖音创作者中心扫码登录，授权后状态会保存在本机。',
+                loginBtn: '📱 扫码登录抖音',
+                oneClickLoading: 'AI 正在生成抖音口播文案…'
+            }
+        };
+
+        function syncPlatformUi() {
+            const cfg = PLATFORM_UI[currentPlatform] || PLATFORM_UI.xiaohongshu;
+            const rl = document.getElementById('platformResultLabel');
+            if (rl) rl.textContent = cfg.resultLabel;
+            document.getElementById('generateBtn').textContent = cfg.genBtn;
+            document.getElementById('generatePublishBtn').textContent = cfg.gpBtn;
+            document.getElementById('publishBtn').textContent = cfg.pubBtn;
+            const bt = document.getElementById('loginBannerText');
+            if (bt) bt.textContent = cfg.loginBanner;
+            document.getElementById('rpaLoginBtn').textContent = cfg.loginBtn;
+            checkLoginStatus();
+        }
+
+        function selectPlatform(el) {
+            document.querySelectorAll('.platform-tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            currentPlatform = el.dataset.platform;
+            syncPlatformUi();
+        }
+
+        async function generateContent() {
+            if (!selectedFile) return;
+            
+            const loading = document.getElementById('loading');
+            const emptyState = document.getElementById('emptyState');
+            const resultBox = document.getElementById('resultBox');
+            const loadingTexts = {
+                'xiaohongshu': 'AI 正在生成小红书种草文案...',
+                'douyin': 'AI 正在生成抖音口播脚本...',
+                'kuaishou': 'AI 正在生成快手老铁文案...'
+            };
+            
+            loading.classList.add('active');
+            document.getElementById('loadingText').textContent = loadingTexts[currentPlatform];
+            emptyState.style.display = 'none';
+            resultBox.style.display = 'none';
+            document.getElementById('generateBtn').disabled = true;
+            document.getElementById('generatePublishBtn').disabled = true;
+            
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            formData.append('platform', currentPlatform);
+            
+            try {
+                const response = await fetch('/api/image/generate', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                loading.classList.remove('active');
+                document.getElementById('generateBtn').disabled = false;
+                document.getElementById('generatePublishBtn').disabled = false;
+                
+                if (data.success) {
+                    lastResult = data.result;
+                    document.getElementById('resultTitle').textContent = data.result.title;
+                    document.getElementById('resultContent').textContent = data.result.content;
+                    
+                    const hashtagsDiv = document.getElementById('resultHashtags');
+                    const tags = data.result.hashtags || [];
+                    hashtagsDiv.innerHTML = tags.map(h => `<span class="hashtag">${h}</span>`).join('');
+                    
+                    resultBox.style.display = 'block';
+                    emptyState.style.display = 'none';
+                    checkLoginStatus();
+                } else {
+                    alert('生成失败: ' + (data.error || '未知错误'));
+                    emptyState.style.display = 'block';
+                }
+            } catch (e) {
+                loading.classList.remove('active');
+                document.getElementById('generateBtn').disabled = false;
+                document.getElementById('generatePublishBtn').disabled = false;
+                alert('请求失败: ' + e.message);
+                emptyState.style.display = 'block';
+            }
+        }
+
+        function copyResult() {
+            const title = document.getElementById('resultTitle').textContent;
+            const content = document.getElementById('resultContent').textContent;
+            const hashtags = Array.from(document.querySelectorAll('.hashtag')).map(h => h.textContent).join(' ');
+            const full = `${title}\n\n${content}\n\n${hashtags}`;
+            navigator.clipboard.writeText(full).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                btn.textContent = '✅ 已复制！';
+                setTimeout(() => btn.textContent = '📋 复制全文', 2000);
+            });
+        }
+        
+        async function checkLoginStatus() {
+            try {
+                const resp = await fetch('/api/rpa/status?platform=' + encodeURIComponent(currentPlatform));
+                const data = await resp.json();
+                const banner = document.getElementById('loginBanner');
+                if (data.logged_in) {
+                    banner.classList.remove('show');
+                } else {
+                    banner.classList.add('show');
+                }
+            } catch(e) {}
+        }
+
+        function showToast(msg, ok) {
+            const t = document.createElement('div');
+            t.textContent = msg;
+            t.style.cssText = 'position:fixed;bottom:20px;right:20px;padding:12px 18px;border-radius:8px;z-index:9999;font-size:14px;' +
+                (ok ? 'background:#10B981;color:#fff;' : 'background:#EF4444;color:#fff;');
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 2800);
+        }
+
+        async function rpaLoginPlatform() {
+            const btn = document.getElementById('rpaLoginBtn');
+            const hint = document.getElementById('rpaLoginHint');
+            btn.disabled = true;
+            hint.textContent = '正在打开浏览器，请扫码…';
+            try {
+                const resp = await fetch('/api/rpa/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ platform: currentPlatform })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    hint.textContent = '已保存登录状态';
+                    document.getElementById('loginBanner').classList.remove('show');
+                    showToast('登录状态已保存', true);
+                } else {
+                    hint.textContent = data.error || '登录失败';
+                    showToast(data.error || '登录失败', false);
+                }
+            } catch (e) {
+                hint.textContent = e.message;
+                showToast('请求失败: ' + e.message, false);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        /** 将当前图 + lastResult 提交 RPA（正文含话题） */
+        async function runPublishCore() {
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            const saveResp = await fetch('/api/rpa/save_image', { method: 'POST', body: formData });
+            const saveData = await saveResp.json();
+            if (!saveData.success) {
+                throw new Error(saveData.error || '图片保存失败');
+            }
+            const hashtags = Array.isArray(lastResult.hashtags) ? lastResult.hashtags : [];
+            const resp = await fetch('/api/rpa/publish', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    platform: currentPlatform,
+                    title: lastResult.title || '',
+                    content: lastResult.content || '',
+                    hashtags: hashtags,
+                    images: [saveData.path],
+                    headless: false
+                })
+            });
+            return resp.json();
+        }
+
+        async function publishToCurrentPlatform() {
+            if (!lastResult.title && !lastResult.content) {
+                alert('请先生成文案');
+                return;
+            }
+            if (!selectedFile) {
+                alert('请上传图片');
+                return;
+            }
+            
+            const statusEl = document.getElementById('publishStatus');
+            const btn = document.getElementById('publishBtn');
+            
+            statusEl.className = 'publish-status running';
+            statusEl.textContent = '🤖 正在打开浏览器上传图片并填写正文，请勿关闭…';
+            btn.disabled = true;
+            
+            try {
+                const data = await runPublishCore();
+                
+                if (data.success) {
+                    statusEl.className = 'publish-status success';
+                    const link = data.url
+                        ? `<a href="${data.url}" target="_blank" rel="noopener" style="color:#48c774">点击查看帖子</a>`
+                        : '';
+                    statusEl.innerHTML = '🎉 发布成功！' + link;
+                    checkLoginStatus();
+                } else {
+                    statusEl.className = 'publish-status error';
+                    statusEl.textContent = '❌ ' + (data.error || '发布失败');
+                }
+            } catch(e) {
+                statusEl.className = 'publish-status error';
+                statusEl.textContent = '❌ 发布异常: ' + e.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        /** 上传 → AI 生成 → 保存图片 → RPA 发布（一条流程） */
+        async function generateAndPublishOneClick() {
+            if (!selectedFile) {
+                alert('请先上传图片');
+                return;
+            }
+            const loading = document.getElementById('loading');
+            const emptyState = document.getElementById('emptyState');
+            const resultBox = document.getElementById('resultBox');
+            const statusEl = document.getElementById('publishStatus');
+            const genBtn = document.getElementById('generateBtn');
+            const gpBtn = document.getElementById('generatePublishBtn');
+            const pubBtn = document.getElementById('publishBtn');
+
+            genBtn.disabled = true;
+            gpBtn.disabled = true;
+            pubBtn.disabled = true;
+            loading.classList.add('active');
+            const cfg = PLATFORM_UI[currentPlatform] || PLATFORM_UI.xiaohongshu;
+            document.getElementById('loadingText').textContent = cfg.oneClickLoading;
+            emptyState.style.display = 'none';
+            resultBox.style.display = 'none';
+            statusEl.className = 'publish-status running';
+            statusEl.textContent = '';
+
+            try {
+                const formData = new FormData();
+                formData.append('image', selectedFile);
+                formData.append('platform', currentPlatform);
+                const response = await fetch('/api/image/generate', { method: 'POST', body: formData });
+                const data = await response.json();
+                loading.classList.remove('active');
+                genBtn.disabled = false;
+                gpBtn.disabled = false;
+
+                if (!data.success) {
+                    alert('生成失败: ' + (data.error || '未知错误'));
+                    emptyState.style.display = 'block';
+                    statusEl.className = 'publish-status';
+                    statusEl.textContent = '';
+                    pubBtn.disabled = false;
+                    return;
+                }
+
+                lastResult = data.result;
+                document.getElementById('resultTitle').textContent = data.result.title || '';
+                document.getElementById('resultContent').textContent = data.result.content || '';
+                const tags = data.result.hashtags || [];
+                document.getElementById('resultHashtags').innerHTML = tags.map(h => `<span class="hashtag">${h}</span>`).join('');
+                resultBox.style.display = 'block';
+                await checkLoginStatus();
+
+                statusEl.className = 'publish-status running';
+                statusEl.textContent = '🤖 正在打开浏览器上传图片并填写正文，请勿关闭…';
+
+                const pubData = await runPublishCore();
+                if (pubData.success) {
+                    statusEl.className = 'publish-status success';
+                    const link = pubData.url
+                        ? `<a href="${pubData.url}" target="_blank" rel="noopener" style="color:#48c774">点击查看帖子</a>`
+                        : '';
+                    statusEl.innerHTML = '🎉 发布成功！' + link;
+                    checkLoginStatus();
+                } else {
+                    statusEl.className = 'publish-status error';
+                    statusEl.textContent = '❌ ' + (pubData.error || '发布失败');
+                }
+            } catch (e) {
+                loading.classList.remove('active');
+                genBtn.disabled = false;
+                gpBtn.disabled = false;
+                statusEl.className = 'publish-status error';
+                statusEl.textContent = '❌ ' + e.message;
+                emptyState.style.display = 'block';
+            } finally {
+                pubBtn.disabled = false;
+            }
+        }
+        
+        function copyWithImages() {
+            const hints = {
+                xiaohongshu: '带图复制：请在小红书 App 发布页，长按空白处粘贴图片，再粘贴文案。',
+                douyin: '带图复制：请在抖音 App 发布页粘贴图片与文案（具体入口以 App 为准）。',
+                kuaishou: '带图复制：请在快手 App 发布页粘贴图片与文案。'
+            };
+            alert(hints[currentPlatform] || hints.xiaohongshu);
+            copyResult();
+        }
+        
+        // 页面加载时检查登录状态
+        syncPlatformUi();
+        checkLoginStatus();
+    </script>
+</body>
+</html>
